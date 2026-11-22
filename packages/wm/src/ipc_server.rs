@@ -8,7 +8,13 @@ use tokio::{
   sync::{broadcast, mpsc},
   task,
 };
-use tokio_tungstenite::{accept_async, tungstenite::Message};
+use tokio_tungstenite::{
+  accept_hdr_async,
+  tungstenite::{
+    handshake::server::{ErrorResponse, Request, Response},
+    Message,
+  },
+};
 use tracing::{info, warn};
 use uuid::Uuid;
 use wm_common::{
@@ -85,7 +91,7 @@ impl IpcServer {
   ) -> anyhow::Result<()> {
     info!("Incoming IPC connection from: {}.", addr);
 
-    let ws_stream = accept_async(stream)
+    let ws_stream = accept_hdr_async(stream, check_origin)
       .await
       .context("Error during websocket handshake.")?;
 
@@ -406,5 +412,51 @@ impl IpcServer {
 impl Drop for IpcServer {
   fn drop(&mut self) {
     self.stop();
+  }
+}
+
+/// Decides whether to complete the websocket handshake for `request`.
+#[allow(clippy::result_large_err)]
+fn check_origin(
+  _request: &Request,
+  response: Response,
+) -> Result<Response, ErrorResponse> {
+  Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+  use tokio_tungstenite::tungstenite::handshake::server::{
+    Request, Response,
+  };
+
+  use super::check_origin;
+
+  fn handshake(origin: Option<&str>) -> Request {
+    let mut request = Request::builder().uri("ws://127.0.0.1:6123");
+    if let Some(origin) = origin {
+      request = request.header("Origin", origin);
+    }
+    request.body(()).unwrap()
+  }
+
+  #[test]
+  fn accepts_a_client_that_sends_no_origin() {
+    assert!(check_origin(&handshake(None), Response::default()).is_ok());
+  }
+
+  #[test]
+  fn accepts_zebar_widgets() {
+    for origin in [
+      "http://asset.localhost",
+      "asset://localhost",
+      "http://127.0.0.1:6124",
+    ] {
+      assert!(
+        check_origin(&handshake(Some(origin)), Response::default())
+          .is_ok(),
+        "{origin}"
+      );
+    }
   }
 }
