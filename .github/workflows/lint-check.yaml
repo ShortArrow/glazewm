@@ -11,12 +11,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # MacOS (Apple Silicon)
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-          # Windows (x64)
-          - platform: windows-latest
-            target: x86_64-pc-windows-msvc
+          # Scratch probe: macOS Intel only.
+          - platform: macos-15-intel
+            target: x86_64-apple-darwin
+          - platform: macos-13
+            target: x86_64-apple-darwin
 
     runs-on: ${{ matrix.platform }}
     steps:
