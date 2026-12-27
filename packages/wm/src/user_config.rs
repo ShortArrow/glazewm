@@ -378,3 +378,60 @@ impl UserConfig {
     })
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use std::{fs, path::PathBuf};
+
+  use super::{UserConfig, SAMPLE_CONFIG};
+
+  /// Returns an empty directory unique to `name` under the system temp
+  /// directory.
+  fn scratch_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir()
+      .join(format!("glazewm-user-config-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+  }
+
+  #[test]
+  fn creates_the_sample_config_and_its_directories_when_missing() {
+    let path = scratch_dir("missing").join("a/b/config.yaml");
+
+    let config = UserConfig::new(Some(path.clone())).unwrap();
+
+    assert_eq!(fs::read_to_string(&path).unwrap(), SAMPLE_CONFIG);
+    assert_eq!(config.value_str, SAMPLE_CONFIG);
+  }
+
+  #[test]
+  fn leaves_an_invalid_config_untouched() {
+    let path = scratch_dir("invalid").join("config.yaml");
+    let user_text = "keybindings: [this is: not valid\n";
+    fs::write(&path, user_text).unwrap();
+
+    assert!(UserConfig::new(Some(path.clone())).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), user_text);
+  }
+
+  #[test]
+  fn reload_keeps_the_previous_config_when_the_file_becomes_invalid() {
+    let path = scratch_dir("reload-invalid").join("config.yaml");
+    let mut config = UserConfig::new(Some(path.clone())).unwrap();
+    fs::write(&path, "keybindings: [broken\n").unwrap();
+
+    assert!(config.reload().is_err());
+    assert_eq!(config.value_str, SAMPLE_CONFIG);
+  }
+
+  #[test]
+  fn reports_an_error_when_the_path_is_a_directory() {
+    let dir = scratch_dir("directory");
+
+    let err = UserConfig::new(Some(dir.clone())).unwrap_err();
+
+    assert!(dir.is_dir());
+    assert!(format!("{err:#}").contains("Unable to read config file."));
+  }
+}
