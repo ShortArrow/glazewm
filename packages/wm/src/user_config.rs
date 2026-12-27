@@ -45,6 +45,10 @@ impl UserConfig {
       .or_else(|| env::var("GLAZEWM_CONFIG_PATH").ok().map(PathBuf::from))
       .unwrap_or(default_config_path);
 
+    if !config_path.exists() {
+      Self::create_sample(&config_path)?;
+    }
+
     let (config_value, config_str) = Self::read(&config_path)?;
 
     let window_rules_by_event = Self::window_rules_by_event(&config_value);
@@ -59,14 +63,10 @@ impl UserConfig {
 
   /// Reads and validates the user config from the given path.
   ///
-  /// Creates a new config file from sample if it doesn't exist.
+  /// Returns an error if the file doesn't exist.
   fn read(
     config_path: &PathBuf,
   ) -> anyhow::Result<(ParsedConfig, String)> {
-    if !config_path.exists() {
-      Self::create_sample(config_path)?;
-    }
-
     let config_str = fs::read_to_string(config_path)
       .context("Unable to read config file.")?;
 
@@ -93,6 +93,10 @@ impl UserConfig {
     Ok(())
   }
 
+  /// Re-reads and validates the user config from its path.
+  ///
+  /// Returns an error and keeps the loaded config if the file is missing
+  /// or invalid. Unlike `UserConfig::new`, never writes the sample config.
   pub fn reload(&mut self) -> anyhow::Result<()> {
     let (config_value, config_str) = Self::read(&self.path)?;
 
@@ -376,5 +380,38 @@ impl UserConfig {
         true
       }
     })
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use std::{fs, path::PathBuf};
+
+  use super::UserConfig;
+
+  /// Returns an empty directory unique to `name` under the system temp
+  /// directory.
+  fn scratch_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir()
+      .join(format!("glazewm-user-config-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+  }
+
+  #[test]
+  fn reload_writes_nothing_and_keeps_the_config_when_the_file_is_missing()
+  {
+    let path = scratch_dir("reload-missing").join("config.yaml");
+    let user_text = "general:\n  focus_follows_cursor: true\n";
+    fs::write(&path, user_text).unwrap();
+    let mut config = UserConfig::new(Some(path.clone())).unwrap();
+    fs::remove_file(&path).unwrap();
+
+    let result = config.reload();
+
+    assert!(result.is_err());
+    assert!(!path.exists());
+    assert_eq!(config.value_str, user_text);
   }
 }
