@@ -87,7 +87,15 @@ impl SystemTray {
     let run_on_startup_enabled = Arc::new(Mutex::new(
       auto_launch_instance()
         .and_then(|auto_launch| {
-          auto_launch.is_enabled().map_err(Into::into)
+          let is_enabled = auto_launch.is_enabled()?;
+
+          // Rewrite the value so that one written unquoted by an earlier
+          // version is replaced with the current form.
+          if is_enabled {
+            auto_launch.enable()?;
+          }
+
+          Ok(is_enabled)
         })
         .unwrap_or(false),
     ));
@@ -282,10 +290,48 @@ fn auto_launch_instance() -> anyhow::Result<AutoLaunch> {
   let args: [&str; 0] = [];
 
   #[cfg(target_os = "windows")]
-  let instance = AutoLaunch::new("GlazeWM", &exe_path, &args);
+  let instance =
+    AutoLaunch::new("GlazeWM", &run_key_program(&exe_path), &args);
 
   #[cfg(target_os = "macos")]
   let instance = AutoLaunch::new("GlazeWM", &exe_path, false, &args);
 
   Ok(instance)
+}
+
+/// Returns the program part of the `Run` registry value for `exe_path`.
+///
+/// Always quoted, so the value has one form whether or not the path
+/// contains spaces. A Windows path cannot contain `"`, so no escaping is
+/// needed.
+///
+/// `auto-launch` 0.5.0 writes `format!("{} {}", app_path, args)` to
+/// `HKCU\...\CurrentVersion\Run` unchanged; Windows splits an unquoted
+/// value at its spaces and tries each prefix as a program. Its
+/// `is_enabled` and `disable` look up the value by name only, so they are
+/// unaffected by the quotes.
+#[cfg(target_os = "windows")]
+fn run_key_program(exe_path: &str) -> String {
+  format!("\"{exe_path}\"")
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+  use super::run_key_program;
+
+  #[test]
+  fn quotes_an_exe_path_that_contains_spaces() {
+    assert_eq!(
+      run_key_program(r"C:\Program Files\glzr.io\glazewm.exe"),
+      r#""C:\Program Files\glzr.io\glazewm.exe""#
+    );
+  }
+
+  #[test]
+  fn quotes_an_exe_path_without_spaces() {
+    assert_eq!(
+      run_key_program(r"C:\tools\glazewm.exe"),
+      r#""C:\tools\glazewm.exe""#
+    );
+  }
 }
