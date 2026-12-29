@@ -39,8 +39,16 @@ schtasks /run /tn $task | Out-Null
 Start-Sleep 8
 Log "glazewm running after start: $([bool](Get-Process glazewm -ErrorAction SilentlyContinue))"
 
+function Log-Listing($label) {
+  Log "--- $cfgDir listing $label"
+  $items = Get-ChildItem $cfgDir -Force | ForEach-Object { "$($_.Name)  $($_.Length) bytes  $($_.LastWriteTime.ToString('o'))" }
+  if ($items) { $items | ForEach-Object { Log $_ } } else { Log '(empty)' }
+}
+
+Log-Listing 'with the user config'
 Remove-Item $cfg -Force
 Log "config exists before reload: $(Test-Path $cfg)"
+Log-Listing 'before reload (file deleted)'
 
 $reloadOut = Join-Path $root "reload-$Variant.txt"
 $reloadProc = Start-Process (Join-Path $bin 'glazewm-cli.exe') -ArgumentList 'command', 'wm-reload-config' -RedirectStandardOutput $reloadOut -RedirectStandardError "$reloadOut.err" -PassThru -WindowStyle Hidden
@@ -50,6 +58,7 @@ Log "reload output: $((Get-Content $reloadOut, "$reloadOut.err" -ErrorAction Sil
 Start-Sleep 3
 
 Log "config exists after reload: $(Test-Path $cfg)"
+Log-Listing 'after reload'
 if (Test-Path $cfg) {
   $text = Get-Content $cfg -Raw
   Log "config written equals sample: $($text -eq $sample)"
