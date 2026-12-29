@@ -12,10 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # MacOS (Intel). Hosted arm64 runners are rarely allocated on
-          # this fork; Intel ones are.
-          - platform: macos-15-intel
-            target: x86_64-apple-darwin
+          # MacOS runs in `lint-check-macos.yaml`: hosted macOS runners are
+          # often not allocated on this fork, so they must not decide a pull
+          # request's result.
           # Windows (x64)
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
