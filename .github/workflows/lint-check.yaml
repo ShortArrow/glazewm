@@ -38,3 +38,6 @@ jobs:
       # Clippy itself runs `cargo check`, so this will also check for compilation errors.
       - name: Check linting (clippy)
         run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Run tests
+        run: cargo test --workspace
