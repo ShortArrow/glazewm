@@ -2,6 +2,7 @@ name: Lint check
 
 on:
   push:
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened]
 
@@ -11,12 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # MacOS (Apple Silicon). Hosted arm64 runners are often not
-          # allocated on this fork, so its result does not fail the run.
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-            experimental: true
-          # MacOS (Intel)
+          # MacOS (Intel). Hosted arm64 runners are rarely allocated on
+          # this fork; Intel ones are.
           - platform: macos-15-intel
             target: x86_64-apple-darwin
           # Windows (x64)
@@ -24,7 +21,6 @@ jobs:
             target: x86_64-pc-windows-msvc
 
     runs-on: ${{ matrix.platform }}
-    continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - uses: actions/checkout@v4
 
