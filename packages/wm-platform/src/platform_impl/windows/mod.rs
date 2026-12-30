@@ -5,6 +5,7 @@ mod event_loop;
 mod keyboard_hook;
 mod mouse_listener;
 mod native_window;
+mod run_key;
 mod single_instance;
 mod window_listener;
 
@@ -14,5 +15,6 @@ pub(crate) use event_loop::*;
 pub(crate) use keyboard_hook::*;
 pub(crate) use mouse_listener::*;
 pub(crate) use native_window::*;
+pub(crate) use run_key::*;
 pub(crate) use single_instance::*;
 pub(crate) use window_listener::*;
