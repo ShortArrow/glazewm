@@ -35,7 +35,7 @@ tokio-tungstenite = { workspace = true }
 tracing = { workspace = true }
 tracing-appender = "0.2"
 tracing-subscriber = { workspace = true }
-tray-icon = "0.21"
+tray-icon = "0.29"
 uuid = { workspace = true }
 wm-cli = { path = "../wm-cli" }
 wm-common = { path = "../wm-common" }
