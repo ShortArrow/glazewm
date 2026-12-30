@@ -87,15 +87,7 @@ impl SystemTray {
     let run_on_startup_enabled = Arc::new(Mutex::new(
       auto_launch_instance()
         .and_then(|auto_launch| {
-          let is_enabled = auto_launch.is_enabled()?;
-
-          // Rewrite the value so that one written unquoted by an earlier
-          // version is replaced with the current form.
-          if is_enabled {
-            auto_launch.enable()?;
-          }
-
-          Ok(is_enabled)
+          auto_launch.is_enabled().map_err(Into::into)
         })
         .unwrap_or(false),
     ));
@@ -305,11 +297,15 @@ fn auto_launch_instance() -> anyhow::Result<AutoLaunch> {
 /// contains spaces. A Windows path cannot contain `"`, so no escaping is
 /// needed.
 ///
-/// `auto-launch` 0.5.0 writes `format!("{} {}", app_path, args)` to
-/// `HKCU\...\CurrentVersion\Run` unchanged; Windows splits an unquoted
-/// value at its spaces and tries each prefix as a program. Its
-/// `is_enabled` and `disable` look up the value by name only, so they are
-/// unaffected by the quotes.
+/// `auto-launch` 0.5.0 writes the program path and its arguments, joined
+/// by a space, to `HKCU\...\CurrentVersion\Run` without adding quotes
+/// itself. When only a command line is supplied, with no application name,
+/// `CreateProcessW` is documented to try each space-separated prefix of an
+/// unquoted path as a program. Microsoft's `Run` key page calls the value
+/// a command line but does not say how an unquoted path is parsed; that it
+/// follows the `CreateProcessW` rule is inferred. `AutoLaunch::is_enabled`
+/// and `AutoLaunch::disable` find the entry by name and ignore the path,
+/// so quotes in the stored value do not affect either function.
 #[cfg(target_os = "windows")]
 fn run_key_program(exe_path: &str) -> String {
   format!("\"{exe_path}\"")
