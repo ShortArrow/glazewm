@@ -1,0 +1,6 @@
+=== stored: self  2026-12-30T07:41:44.5555282-08:00
+commit: 6dd72d63406255cf82ac891cc0a5d2e869329565
+exe sha256: 83428C527AD5ACEF92B27A0C9DC985FA5FFCA297A51F5DE8C467E3B294DF5D77
+Run value before start: [C:\glazewm-check\after dir\glazewm.exe ]
+glazewm running: True
+Run value after start: ["C:\glazewm-check\after dir\glazewm.exe" ]
