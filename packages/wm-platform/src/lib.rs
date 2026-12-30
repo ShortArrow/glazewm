@@ -13,8 +13,6 @@ mod mouse_listener;
 mod native_window;
 mod platform_event;
 mod platform_impl;
-#[cfg(target_os = "windows")]
-mod run_key;
 mod single_instance;
 mod thread_bound;
 mod window_listener;
@@ -32,8 +30,6 @@ pub use models::*;
 pub use mouse_listener::*;
 pub use native_window::*;
 pub use platform_event::*;
-#[cfg(target_os = "windows")]
-pub use run_key::*;
 pub use single_instance::*;
 pub use thread_bound::*;
 pub use window_listener::*;

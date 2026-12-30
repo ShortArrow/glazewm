@@ -89,9 +89,10 @@ impl SystemTray {
         .and_then(|auto_launch| {
           let is_enabled = auto_launch.is_enabled()?;
 
-          #[cfg(target_os = "windows")]
+          // Rewrite the value so that one written unquoted by an earlier
+          // version is replaced with the current form.
           if is_enabled {
-            rewrite_unquoted_run_value(&auto_launch)?;
+            auto_launch.enable()?;
           }
 
           Ok(is_enabled)
@@ -314,61 +315,9 @@ fn run_key_program(exe_path: &str) -> String {
   format!("\"{exe_path}\"")
 }
 
-/// Rewrites the `Run` registry value in the quoted form if it holds the
-/// unquoted form of the running executable.
-///
-/// A value that points at another copy of the executable is left alone, so
-/// starting a second copy does not move run-at-startup to it.
-#[cfg(target_os = "windows")]
-fn rewrite_unquoted_run_value(
-  auto_launch: &AutoLaunch,
-) -> anyhow::Result<()> {
-  let exe_path = std::env::current_exe()?.to_string_lossy().to_string();
-
-  if wm_platform::run_key_value("GlazeWM")?
-    .is_some_and(|stored| is_unquoted_run_value_of(&stored, &exe_path))
-  {
-    auto_launch.enable()?;
-  }
-
-  Ok(())
-}
-
-/// Returns whether `stored`, a `Run` registry value, is the unquoted form
-/// that earlier versions wrote for `exe_path`.
-///
-/// A value for another executable, or one already quoted, is not.
-#[cfg(target_os = "windows")]
-fn is_unquoted_run_value_of(stored: &str, exe_path: &str) -> bool {
-  stored.trim_end() == exe_path
-}
-
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
-  use super::{is_unquoted_run_value_of, run_key_program};
-
-  const EXE: &str = r"C:\Program Files\glzr.io\glazewm.exe";
-
-  #[test]
-  fn the_unquoted_value_of_this_exe_is_the_old_form() {
-    assert!(is_unquoted_run_value_of(&format!("{EXE} "), EXE));
-  }
-
-  #[test]
-  fn the_quoted_value_of_this_exe_is_not_the_old_form() {
-    assert!(!is_unquoted_run_value_of(
-      &format!("{} ", run_key_program(EXE)),
-      EXE
-    ));
-  }
-
-  #[test]
-  fn the_unquoted_value_of_another_exe_is_not_the_old_form() {
-    assert!(!is_unquoted_run_value_of(
-      r"C:\Users\me\dev\glazewm.exe ",
-      EXE
-    ));
-  }
+  use super::run_key_program;
 
   #[test]
   fn quotes_an_exe_path_that_contains_spaces() {
