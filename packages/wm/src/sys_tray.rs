@@ -282,10 +282,52 @@ fn auto_launch_instance() -> anyhow::Result<AutoLaunch> {
   let args: [&str; 0] = [];
 
   #[cfg(target_os = "windows")]
-  let instance = AutoLaunch::new("GlazeWM", &exe_path, &args);
+  let instance =
+    AutoLaunch::new("GlazeWM", &run_key_program(&exe_path), &args);
 
   #[cfg(target_os = "macos")]
   let instance = AutoLaunch::new("GlazeWM", &exe_path, false, &args);
 
   Ok(instance)
+}
+
+/// Returns the program part of the `Run` registry value for `exe_path`.
+///
+/// Always quoted, so the value has one form whether or not the path
+/// contains spaces. A Windows path cannot contain `"`, so no escaping is
+/// needed.
+///
+/// `auto-launch` 0.5.0 writes the program path and its arguments, joined
+/// by a space, to `HKCU\...\CurrentVersion\Run` without adding quotes
+/// itself. When only a command line is supplied, with no application name,
+/// `CreateProcessW` is documented to try each space-separated prefix of an
+/// unquoted path as a program. Microsoft's `Run` key page calls the value
+/// a command line but does not say how an unquoted path is parsed; that it
+/// follows the `CreateProcessW` rule is inferred. `AutoLaunch::is_enabled`
+/// and `AutoLaunch::disable` find the entry by name and ignore the path,
+/// so quotes in the stored value do not affect either function.
+#[cfg(target_os = "windows")]
+fn run_key_program(exe_path: &str) -> String {
+  format!("\"{exe_path}\"")
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+  use super::run_key_program;
+
+  #[test]
+  fn quotes_an_exe_path_that_contains_spaces() {
+    assert_eq!(
+      run_key_program(r"C:\Program Files\glzr.io\glazewm.exe"),
+      r#""C:\Program Files\glzr.io\glazewm.exe""#
+    );
+  }
+
+  #[test]
+  fn quotes_an_exe_path_without_spaces() {
+    assert_eq!(
+      run_key_program(r"C:\tools\glazewm.exe"),
+      r#""C:\tools\glazewm.exe""#
+    );
+  }
 }
