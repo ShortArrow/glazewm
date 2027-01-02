@@ -4,7 +4,7 @@ This is ShortArrow's fork of [glzr-io/glazewm](https://github.com/glzr-io/glazew
 
 ## What the fork is for
 
-The fork works towards these four aims. No difference on main was made for them yet.
+The fork works towards these four aims.
 
 1. When the desktop's own UI or another program's UI freezes, GlazeWM is not dragged along.
 2. GlazeWM itself does not become busy.
