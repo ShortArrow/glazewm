@@ -24,7 +24,7 @@ upstream main is merged into this fork's main with a merge commit (no rebase, no
 ## Differences from upstream on main
 
 - [#9](https://github.com/ShortArrow/glazewm/pull/9): the run-at-startup entry on Windows quotes the path to GlazeWM, so a path with spaces is not ambiguous. An entry made before stays as it was until the setting is turned off and on again.
-- [#12](https://github.com/ShortArrow/glazewm/pull/12): the tray icon and its menu come from a newer library.
+- [#12](https://github.com/ShortArrow/glazewm/pull/12): the tray icon and its menu come from a newer library, which moves glib (used only on Linux) past a published advisory.
 - [#1](https://github.com/ShortArrow/glazewm/pull/1), [#11](https://github.com/ShortArrow/glazewm/pull/11): dependencies with published advisories are on fixed versions. No source change.
 - [#3](https://github.com/ShortArrow/glazewm/pull/3): a lint fix. Build only.
 - [#10](https://github.com/ShortArrow/glazewm/pull/10): the fork's own CI runs the macOS lint on main and weekly, not on pull requests. CI only.
