@@ -57,6 +57,29 @@ public static class Win
         return SetForegroundWindow(h);
     }
 
+    [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint timeoutMs, out IntPtr result);
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+
+    /// Returns the top-level windows owned by process `pid`.
+    public static IntPtr[] WindowsOf(int pid)
+    {
+        var list = new System.Collections.Generic.List<IntPtr>();
+        EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) list.Add(h); return true; }, IntPtr.Zero);
+        return list.ToArray();
+    }
+
+    /// Sends WM_NULL to `h` and returns how many milliseconds the owning thread took to answer, or -1 after `timeoutMs`.
+    public static long Ping(IntPtr h, uint timeoutMs)
+    {
+        var sw = Stopwatch.StartNew();
+        IntPtr r;
+        var ok = SendMessageTimeoutW(h, 0, IntPtr.Zero, IntPtr.Zero, 0 /* SMTO_NORMAL */, timeoutMs, out r);
+        return ok == IntPtr.Zero ? -1 : sw.ElapsedMilliseconds;
+    }
+
     public static int Suspend(int pid) { using (var p = Process.GetProcessById(pid)) return NtSuspendProcess(p.Handle); }
     public static int Resume(int pid) { using (var p = Process.GetProcessById(pid)) return NtResumeProcess(p.Handle); }
 }
