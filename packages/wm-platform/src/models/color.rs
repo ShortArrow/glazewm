@@ -30,20 +30,26 @@ impl FromStr for Color {
       return Err(crate::ParseError::Color(unparsed.to_string()));
     }
 
-    let parse_hex = |slice: &str| -> Result<u8, crate::ParseError> {
-      u8::from_str_radix(slice, 16)
-        .map_err(|_| crate::ParseError::Color(unparsed.to_string()))
-    };
+    let invalid = || crate::ParseError::Color(unparsed.to_string());
 
-    let r = parse_hex(&unparsed[1..3])?;
-    let g = parse_hex(&unparsed[3..5])?;
-    let b = parse_hex(&unparsed[5..7])?;
+    // `get` returns `None` for a range that splits a multibyte
+    // character, where indexing would panic.
+    let parse_hex = |range: std::ops::Range<usize>| {
+      unparsed
+        .get(range)
+        .and_then(|slice| u8::from_str_radix(slice, 16).ok())
+        .ok_or_else(invalid)
+    };
 
     let a = match unparsed.len() {
-      9 => parse_hex(&unparsed[7..9])?,
+      9 => parse_hex(7..9)?,
       7 => 255,
-      _ => return Err(crate::ParseError::Color(unparsed.to_string())),
+      _ => return Err(invalid()),
     };
+
+    let r = parse_hex(1..3)?;
+    let g = parse_hex(3..5)?;
+    let b = parse_hex(5..7)?;
 
     Ok(Self { r, g, b, a })
   }
@@ -67,6 +73,33 @@ impl<'de> Deserialize<'de> for Color {
       ColorDe::String(str) => {
         Self::from_str(&str).map_err(serde::de::Error::custom)
       }
+    }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn parses_six_and_eight_digit_colors() {
+    let c = Color::from_str("#8dbcff").unwrap();
+    assert_eq!((c.r, c.g, c.b, c.a), (0x8d, 0xbc, 0xff, 255));
+    let c = Color::from_str("#8dbcff80").unwrap();
+    assert_eq!(c.a, 0x80);
+  }
+
+  #[test]
+  fn rejects_wrong_lengths_without_panicking() {
+    for s in ["#", "#f", "#ff", "#fff", "#ffff", "#fffff", "#fffffff"] {
+      assert!(Color::from_str(s).is_err(), "{s}");
+    }
+  }
+
+  #[test]
+  fn rejects_multibyte_characters_without_panicking() {
+    for s in ["#aéaéa", "#ffffé", "#ééé"] {
+      assert!(Color::from_str(s).is_err(), "{s}");
     }
   }
 }
