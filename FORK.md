@@ -4,7 +4,7 @@ This is ShortArrow's fork of [glzr-io/glazewm](https://github.com/glzr-io/glazew
 
 ## What the fork is for
 
-The fork works towards these four aims. No difference on main serves them yet.
+The fork works towards these four aims. No difference on main was made for them yet.
 
 1. When the desktop's own UI or another program's UI freezes, GlazeWM is not dragged along.
 2. GlazeWM itself does not become busy.
@@ -23,8 +23,8 @@ upstream main is merged into this fork's main with a merge commit (no rebase, no
 
 ## Differences from upstream on main
 
-- [#9](https://github.com/ShortArrow/glazewm/pull/9): the run-at-startup entry on Windows quotes the path to GlazeWM, so Windows cannot start another program from a shorter part of that path. An entry made before stays as it was until the setting is turned off and on again.
+- [#9](https://github.com/ShortArrow/glazewm/pull/9): the run-at-startup entry on Windows quotes the path to GlazeWM, so a path with spaces is not ambiguous. An entry made before stays as it was until the setting is turned off and on again.
 - [#12](https://github.com/ShortArrow/glazewm/pull/12): the tray icon and its menu come from a newer library.
-- [#1](https://github.com/ShortArrow/glazewm/pull/1), [#11](https://github.com/ShortArrow/glazewm/pull/11): dependencies with published advisories are on fixed versions. Build only.
+- [#1](https://github.com/ShortArrow/glazewm/pull/1), [#11](https://github.com/ShortArrow/glazewm/pull/11): dependencies with published advisories are on fixed versions. No source change.
 - [#3](https://github.com/ShortArrow/glazewm/pull/3): a lint fix. Build only.
 - [#10](https://github.com/ShortArrow/glazewm/pull/10): the fork's own CI runs the macOS lint on main and weekly, not on pull requests. CI only.
