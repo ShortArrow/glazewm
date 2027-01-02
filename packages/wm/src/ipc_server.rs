@@ -418,10 +418,15 @@ impl Drop for IpcServer {
 
 /// Origins of the Zebar widget webviews, the only browser pages allowed
 /// to connect.
-const ALLOWED_ORIGINS: [&str; 3] = [
+///
+/// `http://127.0.0.1:6124` is Zebar v2.7 and later, the two asset
+/// origins are Zebar v2.0 to v2.6, and `http://tauri.localhost` is
+/// Zebar v1 on Windows. A web page cannot send any of these origins.
+const ALLOWED_ORIGINS: [&str; 4] = [
   "http://asset.localhost",
   "asset://localhost",
   "http://127.0.0.1:6124",
+  "http://tauri.localhost",
 ];
 
 /// Decides whether to complete the websocket handshake for `request`.
@@ -481,6 +486,7 @@ mod tests {
       "http://asset.localhost",
       "asset://localhost",
       "http://127.0.0.1:6124",
+      "http://tauri.localhost",
     ] {
       assert!(
         check_origin(&handshake(Some(origin)), Response::default())
