@@ -1,3 +1,5 @@
+This is ShortArrow's fork of [glzr-io/glazewm](https://github.com/glzr-io/glazewm); its policy is in [FORK.md](FORK.md).
+
 <div align="center">
 
 > V3 is finally out - check out the changelog [here](https://github.com/glzr-io/GlazeWM/releases) 🔥
