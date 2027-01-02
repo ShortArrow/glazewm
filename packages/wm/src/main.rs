@@ -315,11 +315,7 @@ fn setup_logging(verbosity: &Verbosity) -> anyhow::Result<()> {
       fmt::Layer::new()
         .with_writer(std::io::stdout.with_max_level(verbosity.level())),
     )
-    .with(
-      // Output to error log file.
-      fmt::Layer::new()
-        .with_writer(error_writer.with_max_level(Level::ERROR)),
-    );
+    .with(error_log_layer(error_writer));
 
   tracing::subscriber::set_global_default(subscriber)?;
 
@@ -381,5 +377,64 @@ fn update_path_env() {
     tracing::warn!(
       "Failed to query login shell for PATH. Keeping existing PATH."
     );
+  }
+}
+
+/// Formatting layer for `errors.log`: error level only, and no ANSI
+/// colour codes, since the file is read as plain text.
+fn error_log_layer<S, W>(writer: W) -> impl tracing_subscriber::Layer<S>
+where
+  S: tracing::Subscriber
+    + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
+  W: for<'w> fmt::MakeWriter<'w> + 'static,
+{
+  fmt::Layer::new()
+    .with_ansi(false)
+    .with_writer(writer.with_max_level(Level::ERROR))
+}
+
+#[cfg(test)]
+mod tests {
+  use std::{
+    io::Write,
+    sync::{Arc, Mutex},
+  };
+
+  use tracing_subscriber::layer::SubscriberExt;
+
+  use super::*;
+
+  #[derive(Clone, Default)]
+  struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+  impl Write for Buffer {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+      self.0.lock().unwrap().extend_from_slice(bytes);
+      Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+      Ok(())
+    }
+  }
+
+  #[test]
+  fn error_log_is_plain_text_at_error_level() {
+    let buffer = Buffer::default();
+    let writer = buffer.clone();
+    let subscriber = tracing_subscriber::registry()
+      .with(error_log_layer(move || writer.clone()));
+
+    tracing::subscriber::with_default(subscriber, || {
+      tracing::info!("not logged");
+      tracing::error!("logged");
+    });
+
+    let output = String::from_utf8(buffer.0.lock().unwrap().clone())
+      .unwrap_or_default();
+    assert!(output.contains("ERROR"), "{output}");
+    assert!(output.contains("logged"), "{output}");
+    assert!(!output.contains("not logged"), "{output}");
+    assert!(!output.contains('\u{1b}'), "{output:?}");
   }
 }
