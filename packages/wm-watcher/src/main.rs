@@ -41,6 +41,12 @@ async fn main() -> anyhow::Result<()> {
         managed_handles.into_iter().map(NativeWindow::from_handle);
 
       for window in managed_windows {
+        // Windows on other workspaces are cloaked when `hide_method` is
+        // `cloak`, and a cloaked window stays undrawn after the WM exits.
+        if let Err(err) = window.set_cloaked(false) {
+          tracing::warn!("Failed to uncloak window: {:?}", err);
+        }
+
         if let Err(err) = window.show() {
           tracing::warn!("Failed to show window: {:?}", err);
         }
