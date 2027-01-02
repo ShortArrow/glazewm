@@ -8,7 +8,14 @@ use tokio::{
   sync::{broadcast, mpsc},
   task,
 };
-use tokio_tungstenite::{accept_async, tungstenite::Message};
+use tokio_tungstenite::{
+  accept_hdr_async,
+  tungstenite::{
+    handshake::server::{ErrorResponse, Request, Response},
+    http::StatusCode,
+    Message,
+  },
+};
 use tracing::{info, warn};
 use uuid::Uuid;
 use wm_common::{
@@ -85,7 +92,7 @@ impl IpcServer {
   ) -> anyhow::Result<()> {
     info!("Incoming IPC connection from: {}.", addr);
 
-    let ws_stream = accept_async(stream)
+    let ws_stream = accept_hdr_async(stream, check_origin)
       .await
       .context("Error during websocket handshake.")?;
 
@@ -406,5 +413,95 @@ impl IpcServer {
 impl Drop for IpcServer {
   fn drop(&mut self) {
     self.stop();
+  }
+}
+
+/// Origins of the Zebar widget webviews, the only browser pages allowed
+/// to connect.
+const ALLOWED_ORIGINS: [&str; 3] = [
+  "http://asset.localhost",
+  "asset://localhost",
+  "http://127.0.0.1:6124",
+];
+
+/// Decides whether to complete the websocket handshake for `request`.
+///
+/// Browsers send an `Origin` header with every websocket handshake and
+/// do not apply CORS to it, so any web page could otherwise send
+/// commands such as `shell-exec`. A client that sends no `Origin`, such
+/// as the CLI, is not a web page and is accepted. A handshake from any
+/// origin outside `ALLOWED_ORIGINS` is refused with 403.
+#[allow(clippy::result_large_err)]
+fn check_origin(
+  request: &Request,
+  response: Response,
+) -> Result<Response, ErrorResponse> {
+  let Some(origin) = request.headers().get("Origin") else {
+    return Ok(response);
+  };
+
+  if ALLOWED_ORIGINS
+    .iter()
+    .any(|allowed| origin.as_bytes() == allowed.as_bytes())
+  {
+    return Ok(response);
+  }
+
+  warn!("Refused IPC connection from origin: {:?}.", origin);
+  let mut rejection =
+    ErrorResponse::new(Some("Origin not allowed.".to_string()));
+  *rejection.status_mut() = StatusCode::FORBIDDEN;
+  Err(rejection)
+}
+
+#[cfg(test)]
+mod tests {
+  use tokio_tungstenite::tungstenite::handshake::server::{
+    Request, Response,
+  };
+
+  use super::check_origin;
+
+  fn handshake(origin: Option<&str>) -> Request {
+    let mut request = Request::builder().uri("ws://127.0.0.1:6123");
+    if let Some(origin) = origin {
+      request = request.header("Origin", origin);
+    }
+    request.body(()).unwrap()
+  }
+
+  #[test]
+  fn accepts_a_client_that_sends_no_origin() {
+    assert!(check_origin(&handshake(None), Response::default()).is_ok());
+  }
+
+  #[test]
+  fn accepts_zebar_widgets() {
+    for origin in [
+      "http://asset.localhost",
+      "asset://localhost",
+      "http://127.0.0.1:6124",
+    ] {
+      assert!(
+        check_origin(&handshake(Some(origin)), Response::default())
+          .is_ok(),
+        "{origin}"
+      );
+    }
+  }
+
+  #[test]
+  fn rejects_a_web_page() {
+    for origin in [
+      "https://evil.example",
+      "http://localhost:3000",
+      "http://asset.localhost.evil.example",
+      "null",
+    ] {
+      let rejection =
+        check_origin(&handshake(Some(origin)), Response::default())
+          .expect_err(origin);
+      assert_eq!(rejection.status(), 403, "{origin}");
+    }
   }
 }
