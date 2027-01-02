@@ -23,6 +23,7 @@ upstream main is merged into this fork's main with a merge commit (no rebase, no
 
 ## Differences from upstream on main
 
+- [#8](https://github.com/ShortArrow/glazewm/pull/8): windows on other workspaces, which GlazeWM hides by cloaking, are shown again when GlazeWM exits, when its WM thread panics, and when its process is ended from outside while the watcher runs. Serves aim 3.
 - [#9](https://github.com/ShortArrow/glazewm/pull/9): the run-at-startup entry on Windows quotes the path to GlazeWM, so a path with spaces is not ambiguous. An entry made before stays as it was until the setting is turned off and on again.
 - [#12](https://github.com/ShortArrow/glazewm/pull/12): the tray icon and its menu come from a newer library, which moves glib (used only on Linux) past a published advisory.
 - [#1](https://github.com/ShortArrow/glazewm/pull/1), [#11](https://github.com/ShortArrow/glazewm/pull/11): dependencies with published advisories are on fixed versions. No source change.
