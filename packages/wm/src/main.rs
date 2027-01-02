@@ -38,6 +38,7 @@ mod commands;
 mod events;
 mod ipc_server;
 mod models;
+mod panic_hook;
 mod pending_sync;
 mod sys_tray;
 mod traits;
@@ -65,6 +66,8 @@ fn main() -> anyhow::Result<()> {
     let (event_loop, dispatcher) = EventLoop::new()?;
 
     let task_handle = std::thread::spawn(move || {
+      let _stop_on_panic = StopEventLoopOnPanic(&dispatcher);
+
       rt.block_on(async {
         let start_res =
           start_wm(config_path, verbosity, &dispatcher).await;
@@ -92,10 +95,28 @@ fn main() -> anyhow::Result<()> {
     event_loop.run()?;
 
     // Wait for clean exit of the WM.
-    task_handle.join().unwrap()
+    task_handle
+      .join()
+      .map_err(|_| anyhow::anyhow!("WM thread panicked."))?
   } else {
     let rt = tokio::runtime::Runtime::new()?;
     rt.block_on(wm_cli::start(args))
+  }
+}
+
+/// Stops the event loop when dropped during a panic, so that a panic on
+/// the WM thread ends the process instead of leaving the main thread
+/// running with no window manager behind it.
+struct StopEventLoopOnPanic<'a>(&'a Dispatcher);
+
+impl Drop for StopEventLoopOnPanic<'_> {
+  fn drop(&mut self) {
+    if std::thread::panicking() {
+      if let Err(err) = self.0.stop_event_loop() {
+        tracing::error!("Failed to stop event loop after panic: {}", err);
+        process::exit(1);
+      }
+    }
   }
 }
 
@@ -322,6 +343,7 @@ fn setup_logging(verbosity: &Verbosity) -> anyhow::Result<()> {
     );
 
   tracing::subscriber::set_global_default(subscriber)?;
+  panic_hook::install();
 
   tracing::info!(
     "Starting WM with log level {:?}.",
