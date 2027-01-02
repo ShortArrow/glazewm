@@ -1,0 +1,10 @@
+<!doctype html><html><body style="margin:0;background:#103010;color:#fff"><pre id="o" style="margin:4px;font-size:22px;white-space:pre-wrap">widget: waiting for glazewm</pre><script type="module">
+import { createProvider } from './zebar.js';
+const o = document.getElementById('o');
+const glazewm = createProvider({ type: 'glazewm' });
+glazewm.onOutput(out => {
+  const names = (out.currentWorkspaces || []).map(w => w.name).join(' ');
+  o.textContent = 'widget: glazewm CONNECTED, workspaces: ' + names;
+});
+glazewm.onError(err => { o.textContent = 'widget: glazewm ERROR ' + err; });
+</script></body></html>

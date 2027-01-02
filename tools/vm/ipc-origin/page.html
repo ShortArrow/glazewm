@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>ipc-probe</title></head>
+<body style="font:32px sans-serif">
+<div id="out">connecting...</div>
+<script>
+const out = document.getElementById('out');
+const ws = new WebSocket('ws://127.0.0.1:6123');
+ws.onopen = () => { out.textContent = 'OPEN: sent query monitors'; ws.send('query monitors'); };
+ws.onmessage = (e) => { out.textContent = 'CONNECTED, reply: ' + String(e.data).slice(0, 120); };
+ws.onerror = () => { out.textContent = 'ERROR: connection refused'; };
+ws.onclose = (e) => { out.textContent += ' | closed ' + e.code; };
+</script>
+</body></html>
